@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Spelling & Math Jeopardy</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#111827;color:#fff;font-family:sans-serif;min-height:100vh;padding:16px}
+  h1{text-align:center;color:#facc15;font-size:1.8rem;margin-bottom:8px}
+  /* Scoreboard */
+  #scoreboard{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-bottom:24px}
+  .team-card{background:#1f2937;border-radius:12px;padding:12px 16px;text-align:center;min-width:120px}
+  .team-name{font-weight:700;cursor:pointer;transition:color .2s}
+  .team-name:hover{color:#fde68a}
+  .team-score{font-size:1.8rem;font-weight:700;color:#facc15}
+  .team-btns{display:flex;gap:6px;margin-top:6px;justify-content:center}
+  .team-btns button{font-size:0.75rem;padding:2px 8px;border:none;border-radius:6px;cursor:pointer;font-weight:700}
+  .btn-plus{background:#15803d;color:#fff}.btn-plus:hover{background:#16a34a}
+  .btn-minus{background:#b91c1c;color:#fff}.btn-minus:hover{background:#dc2626}
+  .team-name-input{background:#374151;border:none;border-radius:6px;padding:4px 8px;color:#fff;text-align:center;width:110px;font-size:1rem}
+  /* Board */
+  #board{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:640px;margin:0 auto 24px}
+  .cat-col h2{text-align:center;color:#93c5fd;font-size:1.2rem;margin-bottom:8px}
+  .diff-btn{width:100%;border:none;border-radius:12px;padding:16px;font-size:1.1rem;font-weight:700;cursor:pointer;margin-bottom:8px;transition:filter .2s}
+  .diff-btn:hover:not(:disabled){filter:brightness(1.2)}
+  .diff-btn:disabled{opacity:.35;cursor:not-allowed}
+  .diff-btn .sub{display:block;font-size:0.75rem;font-weight:400;opacity:.8;margin-top:2px}
+  .easy{background:#16a34a;color:#fff}
+  .medium{background:#d97706;color:#fff}
+  .hard{background:#dc2626;color:#fff}
+  /* Modal */
+  #modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:50;align-items:center;justify-content:center;padding:16px}
+  #modal.open{display:flex}
+  #modal-box{background:#1f2937;border-radius:16px;padding:24px;max-width:480px;width:100%;box-shadow:0 20px 60px #000}
+  #modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  #modal-badge{border-radius:999px;padding:4px 12px;font-size:.85rem;font-weight:700}
+  #modal-close{background:none;border:none;color:#9ca3af;font-size:1.4rem;cursor:pointer}
+  #modal-close:hover{color:#fff}
+  #modal-question{font-size:1.2rem;font-weight:600;text-align:center;margin-bottom:16px}
+  .modal-btn{width:100%;border:none;border-radius:10px;padding:12px;font-size:1rem;font-weight:700;cursor:pointer;margin-bottom:8px;color:#fff;transition:filter .2s}
+  .modal-btn:hover{filter:brightness(1.15)}
+  #hint-btn{background:#374151}
+  #hint-text{text-align:center;color:#fde68a;font-family:monospace;font-size:1.2rem;margin-bottom:8px;display:none}
+  #reveal-btn{background:#2563eb}
+  #answer-section{display:none}
+  #answer-label{text-align:center;color:#d1d5db;font-size:.9rem;margin-bottom:8px}
+  .award-row,.deduct-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:8px}
+  .award-btn{background:#15803d}.deduct-btn{background:#b91c1c}
+  #no-point-btn{background:#4b5563}
+  footer{text-align:center;color:#4b5563;font-size:.75rem;margin-top:8px}
+</style>
+</head>
+<body>
+<h1>🎯 Spelling & Math Jeopardy</h1>
+<div id="scoreboard"></div>
+<div id="board"></div>
+<div id="modal">
+  <div id="modal-box">
+    <div id="modal-header">
+      <span id="modal-badge"></span>
+      <button id="modal-close">✕</button>
+    </div>
+    <p id="modal-question"></p>
+    <button id="hint-btn" class="modal-btn" style="display:none">Show Hint</button>
+    <p id="hint-text"></p>
+    <button id="reveal-btn" class="modal-btn">Reveal Answer</button>
+    <div id="answer-section">
+      <p id="answer-label">Award points to:</p>
+      <div id="award-row" class="award-row"></div>
+      <div id="deduct-row" class="deduct-row"></div>
+      <button id="no-point-btn" class="modal-btn">No point awarded — close</button>
+    </div>
+  </div>
+</div>
+<footer>Click team names to rename &nbsp;•&nbsp; Use +1/−1 for manual adjustments</footer>
+
+<script>
+const QUESTIONS = {
+  Spelling: {
+    Easy: [
+      {q:"Spell the word that means extremely happy",a:"ELATED",hint:"E _ _ _ _ _"},
+      {q:"Spell the word for a baby dog",a:"PUPPY",hint:"P _ _ _ _"},
+      {q:"Spell the word for the opposite of night",a:"DAYTIME",hint:"D _ _ _ _ _ _"},
+      {q:"Spell the word meaning to look quickly",a:"GLANCE",hint:"G _ _ _ _ _"},
+      {q:"Spell the word for a structure made of snow",a:"IGLOO",hint:"I _ _ _ _"},
+    ],
+    Medium: [
+      {q:"Spell the word meaning to formally give up a right or position",a:"RELINQUISH",hint:"R _ _ _ _ _ _ _ _ _"},
+      {q:"Spell the word for a word that sounds like another but differs in meaning",a:"HOMOPHONE",hint:"H _ _ _ _ _ _ _ _"},
+      {q:"Spell the word meaning to make something worse",a:"EXACERBATE",hint:"E _ _ _ _ _ _ _ _ _"},
+      {q:"Spell the word for an opinion presented as fact",a:"ASSERTION",hint:"A _ _ _ _ _ _ _ _"},
+      {q:"Spell the word meaning very talkative",a:"LOQUACIOUS",hint:"L _ _ _ _ _ _ _ _ _"},
+    ],
+    Hard: [
+      {q:"Spell the word meaning relating to a governor or governorship",a:"GUBERNATORIAL",hint:"G _ _ _ _ _ _ _ _ _ _ _ _"},
+      {q:"Spell the word for the art of beautiful handwriting",a:"CALLIGRAPHY",hint:"C _ _ _ _ _ _ _ _ _ _"},
+      {q:"Spell the word meaning an abnormal fear of open spaces",a:"AGORAPHOBIA",hint:"A _ _ _ _ _ _ _ _ _ _"},
+      {q:"Spell the word for a place where bees are kept",a:"APIARY",hint:"A _ _ _ _ _"},
+      {q:"Spell the word meaning producing a harsh, unpleasant sound",a:"CACOPHONOUS",hint:"C _ _ _ _ _ _ _ _ _ _"},
+    ],
+  },
+  Math: {
+    Easy: [
+      {q:"What is 15 × 4?",a:"60"},
+      {q:"What is 144 ÷ 12?",a:"12"},
+      {q:"What is 25% of 80?",a:"20"},
+      {q:"What is 7² (7 squared)?",a:"49"},
+      {q:"What is 100 − 37?",a:"63"},
+    ],
+    Medium: [
+      {q:"What is 17 × 13?",a:"221"},
+      {q:"What is 15% of 240?",a:"36"},
+      {q:"What is the square root of 196?",a:"14"},
+      {q:"A train travels at 60 mph for 2.5 hours. How many miles?",a:"150"},
+      {q:"What is 2³ + 3²?",a:"17"},
+    ],
+    Hard: [
+      {q:"What is 23 × 47?",a:"1,081"},
+      {q:"A shirt costs $45 after a 25% discount. What was the original price?",a:"$60"},
+      {q:"What is the sum of all integers from 1 to 20?",a:"210"},
+      {q:"What is 5! (5 factorial)?",a:"120"},
+      {q:"If 3x + 7 = 28, what is x?",a:"7"},
+    ],
+  },
+};
+
+const DIFFS = ["Easy","Medium","Hard"];
+const CATS = ["Spelling","Math"];
+const PTS = {Easy:1,Medium:3,Hard:5};
+const COLORS = {Easy:"#16a34a",Medium:"#d97706",Hard:"#dc2626"};
+
+let teams = [{name:"Team 1",score:0},{name:"Team 2",score:0},{name:"Team 3",score:0}];
+let used = {};
+CATS.forEach(c=>{used[c]={};DIFFS.forEach(d=>{used[c][d]=[];})});
+let active = null;
+
+// --- Scoreboard ---
+function renderScoreboard() {
+  const sb = document.getElementById("scoreboard");
+  sb.innerHTML = "";
+  teams.forEach((t,i) => {
+    const card = document.createElement("div");
+    card.className = "team-card";
+    card.innerHTML = `
+      <div class="team-name" id="tname-${i}">${t.name}</div>
+      <div class="team-score" id="tscore-${i}">${t.score}</div>
+      <div class="team-btns">
+        <button class="btn-plus" onclick="adjustScore(${i},1)">+1</button>
+        <button class="btn-minus" onclick="adjustScore(${i},-1)">−1</button>
+      </div>`;
+    sb.appendChild(card);
+    card.querySelector(".team-name").addEventListener("click", () => editName(i));
+  });
+}
+
+function editName(i) {
+  const el = document.getElementById(`tname-${i}`);
+  const inp = document.createElement("input");
+  inp.className = "team-name-input";
+  inp.value = teams[i].name;
+  el.replaceWith(inp);
+  inp.focus();
+  const save = () => { teams[i].name = inp.value || teams[i].name; renderScoreboard(); renderBoard(); };
+  inp.addEventListener("blur", save);
+  inp.addEventListener("keydown", e => { if(e.key==="Enter") inp.blur(); });
+}
+
+function adjustScore(i, delta) { teams[i].score += delta; document.getElementById(`tscore-${i}`).textContent = teams[i].score; }
+
+// --- Board ---
+function renderBoard() {
+  const board = document.getElementById("board");
+  board.innerHTML = "";
+  CATS.forEach(cat => {
+    const col = document.createElement("div");
+    col.className = "cat-col";
+    col.innerHTML = `<h2>${cat}</h2>`;
+    DIFFS.forEach(diff => {
+      const total = QUESTIONS[cat][diff].length;
+      const left = total - used[cat][diff].length;
+      const btn = document.createElement("button");
+      btn.className = `diff-btn ${diff.toLowerCase()}`;
+      btn.disabled = left === 0;
+      btn.innerHTML = `${diff} — ${PTS[diff]} pt${PTS[diff]>1?"s":""}<span class="sub">${left} left</span>`;
+      btn.addEventListener("click", () => pickQuestion(cat, diff));
+      col.appendChild(btn);
+    });
+    board.appendChild(col);
+  });
+}
+
+// --- Questions ---
+function pickQuestion(cat, diff) {
+  const all = QUESTIONS[cat][diff];
+  const remaining = all.map((_,i)=>i).filter(i=>!used[cat][diff].includes(i));
+  if(!remaining.length) return;
+  const idx = remaining[Math.floor(Math.random()*remaining.length)];
+  used[cat][diff].push(idx);
+  active = {cat, diff, idx};
+  openModal();
+  renderBoard();
+}
+
+// --- Modal ---
+function openModal() {
+  const q = QUESTIONS[active.cat][active.diff][active.idx];
+  const pts = PTS[active.diff];
+  const color = COLORS[active.diff];
+
+  document.getElementById("modal-badge").style.background = color;
+  document.getElementById("modal-badge").textContent = `${active.cat} — ${active.diff} (${pts} pt${pts>1?"s":""})`;
+  document.getElementById("modal-question").textContent = q.q;
+
+  const hintBtn = document.getElementById("hint-btn");
+  const hintText = document.getElementById("hint-text");
+  hintText.style.display = "none";
+  hintText.textContent = q.hint || "";
+  if(q.hint) {
+    hintBtn.style.display = "block";
+    hintBtn.textContent = "Show Hint";
+    hintBtn.onclick = () => {
+      const showing = hintText.style.display === "block";
+      hintText.style.display = showing ? "none" : "block";
+      hintBtn.textContent = showing ? "Show Hint" : "Hide Hint";
+    };
+  } else {
+    hintBtn.style.display = "none";
+  }
+
+  const revealBtn = document.getElementById("reveal-btn");
+  revealBtn.textContent = "Reveal Answer";
+  revealBtn.style.background = "#2563eb";
+  document.getElementById("answer-section").style.display = "none";
+
+  revealBtn.onclick = () => {
+    revealBtn.textContent = `✅ Answer: ${q.a}`;
+    revealBtn.style.background = "#065f46";
+    showAnswerSection(pts);
+  };
+
+  document.getElementById("modal").classList.add("open");
+}
+
+function showAnswerSection(pts) {
+  document.getElementById("answer-section").style.display = "block";
+  const aRow = document.getElementById("award-row");
+  const dRow = document.getElementById("deduct-row");
+  aRow.innerHTML = "";
+  dRow.innerHTML = "";
+  teams.forEach((t,i) => {
+    const ab = document.createElement("button");
+    ab.className = "modal-btn award-btn";
+    ab.style.width="auto";ab.style.padding="10px 14px";
+    ab.textContent = `✅ ${t.name} (+${pts})`;
+    ab.onclick = () => { teams[i].score += pts; renderScoreboard(); closeModal(); };
+    aRow.appendChild(ab);
+
+    const db = document.createElement("button");
+    db.className = "modal-btn deduct-btn";
+    db.style.width="auto";db.style.padding="8px 12px";db.style.fontSize=".85rem";
+    db.textContent = `❌ ${t.name} (−${pts})`;
+    db.onclick = () => { teams[i].score -= pts; renderScoreboard(); };
+    dRow.appendChild(db);
+  });
+  document.getElementById("no-point-btn").onclick = closeModal;
+}
+
+function closeModal() {
+  document.getElementById("modal").classList.remove("open");
+  active = null;
+}
+
+document.getElementById("modal-close").addEventListener("click", closeModal);
+document.getElementById("modal").addEventListener("click", e => { if(e.target===document.getElementById("modal")) closeModal(); });
+
+renderScoreboard();
+renderBoard();
+</script>
+</body>
+</html>
